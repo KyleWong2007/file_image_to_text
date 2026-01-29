@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doc2Txt Converter</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+
+        .container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .upload-section {
+            margin-bottom: 30px;
+            text-align: center;
+            padding: 20px;
+            border: 2px dashed #ccc;
+            border-radius: 4px;
+        }
+
+        .file-list {
+            margin-top: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #f8f9fa;
+        }
+
+        .status-pending {
+            color: #f0ad4e;
+        }
+
+        .status-processing {
+            color: #5bc0de;
+        }
+
+        .status-completed {
+            color: #5cb85c;
+        }
+
+        .status-failed {
+            color: #d9534f;
+        }
+
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        button:disabled {
+            background-color: #ccc;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Doc2Txt Converter</h1>
+
+        <div class="upload-section">
+            <h2>Upload File</h2>
+            <p>Supported formats: .docx, .pdf, .xlsx</p>
+            <input type="file" id="fileInput" accept=".docx,.pdf,.xlsx">
+            <button onclick="uploadFile()" id="uploadBtn">Upload</button>
+            <p id="uploadStatus"></p>
+        </div>
+
+        <div class="file-list">
+            <h2>Recent Files</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Filename</th>
+                        <th>Status</th>
+                        <th>Upload Time</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="fileTableBody">
+                    <!-- Files will be populated here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = ""; // Relative path
+
+        async function uploadFile() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            if (!file) {
+                alert("Please select a file");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            const btn = document.getElementById('uploadBtn');
+            const status = document.getElementById('uploadStatus');
+
+            btn.disabled = true;
+            status.textContent = "Uploading...";
+
+            try {
+                const response = await fetch(`${API_URL}/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (response.ok) {
+                    status.textContent = "Upload successful!";
+                    fileInput.value = "";
+                    fetchFiles();
+                } else {
+                    status.textContent = "Upload failed.";
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                status.textContent = "Error uploading file.";
+            } finally {
+                btn.disabled = false;
+                setTimeout(() => status.textContent = "", 3000);
+            }
+        }
+
+        async function fetchFiles() {
+            try {
+                const response = await fetch(`${API_URL}/files`);
+                const files = await response.json();
+
+                const tbody = document.getElementById('fileTableBody');
+                tbody.innerHTML = "";
+
+                files.forEach(file => {
+                    const tr = document.createElement('tr');
+
+                    let actionHtml = "";
+                    if (file.status === "completed") {
+                        actionHtml = `<a href="/download/${file.id}" target="_blank">Download TXT</a>`;
+                    } else if (file.status === "failed") {
+                        actionHtml = `<span title="${file.error_message}">Error</span>`;
+                    }
+
+                    tr.innerHTML = `
+                        <td>${file.filename}</td>
+                        <td class="status-${file.status}">${file.status}</td>
+                        <td>${new Date(file.upload_time + "Z").toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}</td>
+                        <td>${actionHtml}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                console.error("Error fetching files:", error);
+            }
+        }
+
+        // Poll for updates every 3 seconds
+        setInterval(fetchFiles, 3000);
+
+        // Initial load
+        fetchFiles();
+    </script>
+</body>
+
+</html>
